@@ -1,0 +1,36 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: proxmox-csi-rollout-smoketest
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: proxmox-csi-rollout-smoketest
+    spec:
+      serviceAccountName: proxmox-csi-rollout-smoketest
+      restartPolicy: Never
+      containers:
+        - name: smoke
+          image: registry.k8s.io/kubectl:v1.35.0
+          env:
+            - name: JOB_NAME
+              value: "proxmox-csi-rollout-smoketest"
+            - name: TARGET_NS
+              value: "csi-proxmox"
+          command: ["/bin/sh", "/scripts/check.sh"]
+          volumeMounts:
+            - name: script
+              mountPath: /scripts/check.sh
+              subPath: check.sh
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: proxmox-csi-rollout-smoketest-check
+            defaultMode: 0555

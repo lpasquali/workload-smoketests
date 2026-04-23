@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: workload-smoke
+resources:
+  - rbac.yaml
+  - job.yaml
+configMapGenerator:
+  - name: kyverno-smoketest-check
+    files: [ check.sh=check.sh ]
+    options: { disableNameSuffixHash: true }

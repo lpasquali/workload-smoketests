@@ -1,0 +1,36 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: backstage-smoketest
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: backstage-smoketest
+    spec:
+      serviceAccountName: backstage-smoketest
+      restartPolicy: Never
+      containers:
+        - name: smoke
+          image: registry.k8s.io/kubectl:v1.35.0
+          env:
+            - name: JOB_NAME
+              value: "backstage-smoketest"
+            - name: TARGET_NS
+              value: "backstage"
+          command: ["/bin/sh", "/scripts/check.sh"]
+          volumeMounts:
+            - name: script
+              mountPath: /scripts/check.sh
+              subPath: check.sh
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: backstage-smoketest-check
+            defaultMode: 0555

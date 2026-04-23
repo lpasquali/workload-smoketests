@@ -1,0 +1,36 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: spire-smoketest
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: spire-smoketest
+    spec:
+      serviceAccountName: spire-smoketest
+      restartPolicy: Never
+      containers:
+        - name: smoke
+          image: registry.k8s.io/kubectl:v1.35.0
+          env:
+            - name: JOB_NAME
+              value: "spire-smoketest"
+            - name: TARGET_NS
+              value: "spire"
+          command: ["/bin/sh", "/scripts/check.sh"]
+          volumeMounts:
+            - name: script
+              mountPath: /scripts/check.sh
+              subPath: check.sh
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: spire-smoketest-check
+            defaultMode: 0555

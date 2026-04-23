@@ -1,0 +1,48 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: proxmox-csi-smoke
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: proxmox-csi-smoke
+    spec:
+      serviceAccountName: proxmox-csi-smoke
+      restartPolicy: Never
+      containers:
+        - name: smoke
+          # Official kubectl image (registry.k8s.io). Tag is overridden at deploy from CAPI manifest or WORKLOAD_KUBERNETES_VERSION.
+          image: registry.k8s.io/kubectl:v1.35.0
+          env:
+            - name: NAMESPACE
+              value: csi-proxmox
+            - name: STORAGE_CLASS
+              value: proxmox-data-xfs
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              PVC="proxmox-csi-smoke-$(date +%s)-$$"
+              printf %s: "${NAMESPACE:?}" > /dev/null
+              printf %s: "${STORAGE_CLASS:?}" > /dev/null
+              kubectl create -f - <<ENDPVC
+              apiVersion: v1
+              kind: PersistentVolumeClaim
+              metadata:
+                name: ${PVC}
+                namespace: ${NAMESPACE}
+              spec:
+                accessModes: [ReadWriteOnce]
+                resources:
+                  requests:
+                    storage: 1Gi
+                storageClassName: ${STORAGE_CLASS}
+              ENDPVC
+              kubectl wait --for=condition=Bound "pvc/${PVC}" -n "${NAMESPACE}" --timeout=300s
+              kubectl delete "pvc/${PVC}" -n "${NAMESPACE}" --wait=true

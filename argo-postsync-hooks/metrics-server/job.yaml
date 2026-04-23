@@ -1,0 +1,34 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: metrics-server-smoketest
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: HookSucceeded
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: metrics-server-smoketest
+    spec:
+      serviceAccountName: metrics-server-smoketest
+      restartPolicy: Never
+      containers:
+        - name: smoke
+          image: registry.k8s.io/kubectl:v1.35.0
+          env:
+            - name: JOB_NAME
+              value: "metrics-server-smoketest"
+          command: ["/bin/sh", "/scripts/check.sh"]
+          volumeMounts:
+            - name: script
+              mountPath: /scripts/check.sh
+              subPath: check.sh
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: metrics-server-smoketest-check
+            defaultMode: 0555
